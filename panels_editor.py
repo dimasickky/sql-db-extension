@@ -15,7 +15,7 @@ import logging
 from imperal_sdk import ui
 
 from app import ext, _user_id, resolve_connection, CONN_COLLECTION
-from sql_parser import split_statements
+from sql_parser import format_sql, split_statements
 from panels_editor_results import run_and_show
 from panels_editor_tabs import append_history, append_saved
 from panels_editor_row_form import append_row_form, process_row_form_submit

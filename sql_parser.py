@@ -22,6 +22,56 @@ _MAJOR_CLAUSES = [
 ]
 
 
+def _is_quoted_or_comment(token: str) -> bool:
+    return token.startswith(("'", '"', "`", "--", "/*"))
+
+
+def _tokenize_sql_preserving_literals(stmt: str) -> list[str]:
+    """Split SQL statement on whitespace while keeping quoted strings and comments intact."""
+    tokens: list[str] = []
+    n = len(stmt)
+    i = 0
+    while i < n:
+        while i < n and stmt[i].isspace():
+            i += 1
+        if i >= n:
+            break
+        if stmt[i:i + 2] == "--":
+            start = i
+            nl = stmt.find("\n", i + 2)
+            i = nl if nl >= 0 else n
+            tokens.append(stmt[start:i])
+            continue
+        if stmt[i:i + 2] == "/*":
+            start = i
+            end = stmt.find("*/", i + 2)
+            i = (end + 2) if end >= 0 else n
+            tokens.append(stmt[start:i])
+            continue
+        start = i
+        quote: str | None = None
+        while i < n:
+            c = stmt[i]
+            if quote:
+                if c == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if c == quote:
+                    if i + 1 < n and stmt[i + 1] == quote:
+                        i += 2
+                        continue
+                    quote = None
+                i += 1
+            else:
+                if c.isspace() or stmt[i:i + 2] in ("--", "/*"):
+                    break
+                if c in ("'", '"', "`"):
+                    quote = c
+                i += 1
+        tokens.append(stmt[start:i])
+    return tokens
+
+
 def format_sql(sql: str) -> str:
     """Format and pretty-print SQL with proper indentation and capitalized keywords."""
     if not sql or not sql.strip():
@@ -31,7 +81,7 @@ def format_sql(sql: str) -> str:
     formatted_stmts = []
     
     for stmt in stmts:
-        tokens = stmt.split()
+        tokens = _tokenize_sql_preserving_literals(stmt)
         if not tokens:
             continue
         
@@ -42,11 +92,16 @@ def format_sql(sql: str) -> str:
         i = 0
         while i < len(tokens):
             w = tokens[i]
+            if _is_quoted_or_comment(w) or any(q in w for q in ("'", '"', "`")):
+                curr_line.append(w)
+                i += 1
+                continue
+
             upper_w = w.upper().rstrip(",;")
             
             # Check 2-word clauses first (e.g. GROUP BY, ORDER BY, LEFT JOIN, INSERT INTO, DELETE FROM)
             two_word = ""
-            if i + 1 < len(tokens):
+            if i + 1 < len(tokens) and not _is_quoted_or_comment(tokens[i + 1]):
                 two_word = f"{tokens[i].upper()} {tokens[i+1].upper().rstrip(',;')}"
             
             matched_clause = None
@@ -74,8 +129,7 @@ def format_sql(sql: str) -> str:
             else:
                 # Check keyword capitalization
                 clean_w = w.strip("`,()").upper()
-                if clean_w in _SQL_KEYWORDS and not (w.startswith("`") or w.startswith("'") or w.startswith('"')):
-                    # preserve punctuation around keyword
+                if clean_w in _SQL_KEYWORDS:
                     formatted_w = w.upper()
                     curr_line.append(formatted_w)
                 else:
@@ -119,28 +173,66 @@ def is_dangerous_sql(sql: str) -> tuple[bool, str]:
 
 
 def split_statements(sql: str) -> list[str]:
-    """Split SQL on `;` outside of quotes. Returns non-empty trimmed statements."""
+    """Split SQL on `;` outside of quotes and comments. Returns non-empty trimmed statements."""
     parts: list[str] = []
     buf: list[str] = []
-    quote = None
+    quote: str | None = None
+    in_line_comment = False
+    in_block_comment = False
     i = 0
-    while i < len(sql):
+    n = len(sql)
+    while i < n:
         c = sql[i]
+        if in_line_comment:
+            buf.append(c)
+            if c == "\n":
+                in_line_comment = False
+            i += 1
+            continue
+        if in_block_comment:
+            buf.append(c)
+            if c == "*" and i + 1 < n and sql[i + 1] == "/":
+                buf.append("/")
+                in_block_comment = False
+                i += 2
+                continue
+            i += 1
+            continue
         if quote:
             buf.append(c)
-            if c == quote and sql[i - 1] != "\\":
+            if c == "\\" and i + 1 < n:
+                buf.append(sql[i + 1])
+                i += 2
+                continue
+            if c == quote:
+                if i + 1 < n and sql[i + 1] == quote:
+                    buf.append(sql[i + 1])
+                    i += 2
+                    continue
                 quote = None
+            i += 1
+            continue
+
+        if c == "-" and i + 1 < n and sql[i + 1] == "-":
+            in_line_comment = True
+            buf.append("--")
+            i += 2
+            continue
+        if c == "/" and i + 1 < n and sql[i + 1] == "*":
+            in_block_comment = True
+            buf.append("/*")
+            i += 2
+            continue
+        if c in ("'", '"', "`"):
+            quote = c
+            buf.append(c)
+        elif c == ";":
+            stmt = "".join(buf).strip()
+            if stmt:
+                parts.append(stmt)
+            buf = []
         else:
-            if c in ("'", '"', "`"):
-                quote = c
-                buf.append(c)
-            elif c == ";":
-                stmt = "".join(buf).strip()
-                if stmt:
-                    parts.append(stmt)
-                buf = []
-            else:
-                buf.append(c)
+            buf.append(c)
         i += 1
 
     tail = "".join(buf).strip()

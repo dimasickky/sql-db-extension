@@ -192,7 +192,6 @@ def render_select_result(
             ui.Link(
                 label=f"Export CSV ({len(raw_rows)} rows)",
                 href=csv_data_uri,
-                icon="Download",
             )
         )
 

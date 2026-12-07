@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.25.1 — 2026-12-07 — SDK v6.18.1 Compliance, UI Link Fix & Unit Tests
+
+### Fixed
+- **Editor panel (`panels_editor.py`)**: Imported `format_sql` from `sql_parser` so the SQL Format action no longer raises `NameError` at runtime.
+- **SQL Parser (`sql_parser.py`)**: Fixed `format_sql` corrupting string literals containing SQL keywords, and updated `split_statements` to ignore semicolons inside `--` and `/* ... */` comments.
+- **CSV Export link (`_editor_result_renderers.py`)**: Removed unsupported `icon` kwarg from `ui.Link(...)` to match `imperal-sdk` v6.18.1 strict DUI schema.
+
+### Quality
+- **SDK v6.18.1 Validator**: Added docstrings to all 14 `@chat.function` handlers across `handlers_connections.py`, `handlers_history.py`, and `handlers_query.py` (`imperal validate` → 0 errors, 0 warnings).
+- **Tests**: Added unit tests for `sql_parser` (`format_sql`, `split_statements`, `classify_sql`) and `_editor_result_renderers` CSV export rendering.
+
 ## v2.25.0 — 2026-11-11 — SQL Formatting, Syntax Highlighting & Resilience
 
 ### Added

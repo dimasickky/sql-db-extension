@@ -102,6 +102,7 @@ class ResolveConnByDbParams(BaseModel):
     data_model=ConnectionEntity,
 )
 async def fn_add_connection(ctx, params: AddConnectionParams) -> ActionResult:
+    """Add a new MySQL/MariaDB connection. Tests connectivity before saving."""
     uid = require_user_id(ctx)
     try:
         name = params.name.strip()
@@ -162,6 +163,7 @@ async def fn_add_connection(ctx, params: AddConnectionParams) -> ActionResult:
     data_model=ListConnectionsResult,
 )
 async def fn_list_connections(ctx, params: NoParams) -> ActionResult:
+    """List all saved database connections with their status."""
     uid = require_user_id(ctx)
     try:
         page = await ctx.store.query(CONN_COLLECTION, where={"user_id": uid}, limit=100)
@@ -200,6 +202,7 @@ async def fn_list_connections(ctx, params: NoParams) -> ActionResult:
 async def fn_resolve_connection_by_database(
     ctx, params: ResolveConnByDbParams,
 ) -> ActionResult:
+    """Resolve connection_id for a database or connection name. Use as the first step in automations before run_query/execute_sql, e.g. resolve_connection_by_database(database_name='ijodghbk_test') -> pass the returned connection_id into the next step."""
     uid = require_user_id(ctx)
     target = (params.database_name or "").strip()
     if not target or target in ("database_name", "connection_id"):
@@ -255,6 +258,7 @@ async def fn_resolve_connection_by_database(
     data_model=TestConnectionResult,
 )
 async def fn_test_connection(ctx, params: ConnectionIdParams) -> ActionResult:
+    """Test connectivity for an existing saved connection."""
     try:
         conn = await get_connection_by_id(ctx, params.connection_id)
         if not conn:
@@ -283,6 +287,7 @@ async def fn_test_connection(ctx, params: ConnectionIdParams) -> ActionResult:
     data_model=SelectConnectionResult,
 )
 async def fn_select_connection(ctx, params: SelectConnectionParams) -> ActionResult:
+    """Switch the active database connection."""
     uid = require_user_id(ctx)
     try:
         target = await get_connection_by_id(ctx, params.connection_id)
@@ -314,6 +319,7 @@ async def fn_select_connection(ctx, params: SelectConnectionParams) -> ActionRes
     data_model=DeleteConnectionResult,
 )
 async def fn_delete_connection(ctx, params: ConnectionIdParams) -> ActionResult:
+    """Delete a saved database connection permanently."""
     uid = require_user_id(ctx)
     try:
         conn = await get_connection_by_id(ctx, params.connection_id)

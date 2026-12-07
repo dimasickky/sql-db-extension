@@ -90,6 +90,7 @@ class DeleteSavedParams(BaseModel):
     data_model=ListHistoryResult,
 )
 async def fn_list_history(ctx, params: ListHistoryParams) -> ActionResult:
+    """List recent query history for the active connection."""
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
@@ -130,6 +131,7 @@ async def fn_list_history(ctx, params: ListHistoryParams) -> ActionResult:
     data_model=SaveQueryResult,
 )
 async def fn_save_query(ctx, params: SaveQueryParams) -> ActionResult:
+    """Save a query for later use."""
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
@@ -158,6 +160,7 @@ async def fn_save_query(ctx, params: SaveQueryParams) -> ActionResult:
     data_model=ListSavedResult,
 )
 async def fn_list_saved(ctx, params: ListSavedParams) -> ActionResult:
+    """List saved queries for the active connection."""
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
@@ -193,6 +196,7 @@ async def fn_list_saved(ctx, params: ListSavedParams) -> ActionResult:
     data_model=RunSavedResult,
 )
 async def fn_run_saved(ctx, params: RunSavedParams) -> ActionResult:
+    """Run a previously saved query."""
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
@@ -240,6 +244,7 @@ async def fn_run_saved(ctx, params: RunSavedParams) -> ActionResult:
     data_model=DeleteSavedResult,
 )
 async def fn_delete_saved(ctx, params: DeleteSavedParams) -> ActionResult:
+    """Delete a saved query."""
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:

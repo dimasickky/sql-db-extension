@@ -306,6 +306,7 @@ class CountTableParams(BaseModel):
     data_model=CountTableResult,
 )
 async def fn_count_table(ctx, params: CountTableParams) -> ActionResult:
+    """Get the EXACT row count of a table via SELECT COUNT(*). Use this when the user asks how many rows are in a table — get_schema() returns INFORMATION_SCHEMA estimates which can be wrong. This is the only call that returns a guaranteed-accurate row count."""
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
@@ -396,6 +397,7 @@ class GetTableDetailParams(BaseModel):
     ),
 )
 async def fn_list_tables(ctx, params: ListTablesParams) -> ActionResult:
+    """Search for tables by name. Use this FIRST when user mentions a table by name or asks to find a table — returns just table names, very fast, never truncated. Examples: search='tbl' finds all tables starting with 'tbl', search='invoice' finds invoice-related tables. Then call get_table_detail() for column structure of the specific table you found."""
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
@@ -463,6 +465,7 @@ async def fn_list_tables(ctx, params: ListTablesParams) -> ActionResult:
     ),
 )
 async def fn_get_table_detail(ctx, params: GetTableDetailParams) -> ActionResult:
+    """Get columns, indexes, and foreign keys for ONE specific table. Use after list_tables() to get the structure of a table you found. Returns exact column names and types needed before running run_query()."""
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
