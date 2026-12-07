@@ -46,11 +46,20 @@ async def append_history(children: list, ctx, uid: str, conn_id: str) -> None:
             "created_at": h.get("created_at", "")[:16],
         })
 
-    children.append(ui.DataTable(columns=columns, rows=rows))
+    avg_ms = int(round(sum(int(h.get("exec_ms") or 0) for h in history) / len(history)))
+    children.append(ui.Stats([
+        ui.Stat(label="Recent Queries", value=len(history), icon="Clock", color="blue"),
+        ui.Stat(label="Avg Latency", value=f"{avg_ms} ms", icon="Zap", color="green"),
+    ], columns=2))
+    children.append(ui.Card(
+        title=f"Query History ({len(history)})",
+        subtitle="Most recent statements executed on this connection",
+        content=ui.DataTable(columns=columns, rows=rows),
+    ))
 
 
 async def append_saved(children: list, ctx, uid: str, conn_id: str) -> None:
-    """Saved queries tab — click an item to load+run in editor."""
+    """Saved queries tab — click to run or open in editor."""
     try:
         result = await _api_get(
             ctx,
@@ -62,19 +71,42 @@ async def append_saved(children: list, ctx, uid: str, conn_id: str) -> None:
         queries = []
 
     if not queries:
-        children.append(ui.Empty(message="No saved queries", icon="Bookmark"))
+        children.append(ui.Empty(message="No saved queries yet", icon="Bookmark"))
         return
 
     items = []
     for q in queries:
+        sql_text = q.get("sql_text", "")
         items.append(ui.ListItem(
             id=q["id"],
             title=q.get("name", "Untitled"),
-            subtitle=q.get("sql_text", "")[:60],
+            subtitle=sql_text[:60],
             meta=q.get("updated_at", "")[:16],
+            icon="Bookmark",
             on_click=ui.Call("__panel__editor",
                             note_id=conn_id, tab="results", action="run",
-                            sql=q.get("sql_text", "")),
+                            sql=sql_text),
+            actions=[
+                {
+                    "icon": "Pencil",
+                    "label": "Load in Editor",
+                    "on_click": ui.Call(
+                        "__panel__editor",
+                        note_id=conn_id, tab="editor", action="run",
+                        sql=sql_text, edit="1",
+                    ),
+                },
+                {
+                    "icon": "Trash2",
+                    "label": "Delete",
+                    "on_click": ui.Call("delete_saved", query_id=q["id"], connection_id=conn_id),
+                    "confirm": f"Delete saved query '{q.get('name', 'Untitled')}'?",
+                },
+            ],
         ))
 
-    children.append(ui.List(items=items))
+    children.append(ui.Card(
+        title=f"Saved Queries ({len(queries)})",
+        subtitle="Click a query to run it immediately, or use hover actions to edit/delete",
+        content=ui.List(items=items, searchable=len(queries) > 5),
+    ))

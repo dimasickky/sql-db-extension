@@ -11,7 +11,10 @@ import logging
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
-from app import chat, ActionResult, _api_post, require_user_id, build_conn_info, _translate_db_error
+from app import (
+    chat, ActionResult, _api_post, require_user_id, build_conn_info,
+    _translate_db_error, no_active_connection_error,
+)
 from models_return import *  # noqa: F401,F403 — data_model DTOs
 from handlers_query import _resolve as _query_resolve
 from schema_guard import (
@@ -185,7 +188,7 @@ async def fn_insert_row(ctx, params: InsertRowParams) -> ActionResult:
 
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("No active connection", code=DB_NO_ACTIVE_CONNECTION)
+            return no_active_connection_error("No active connection")
 
         result = await _api_post(ctx, f"/v1/connections/{conn_id}/row", {
             "user_id": require_user_id(ctx),
@@ -242,7 +245,7 @@ async def fn_update_row(ctx, params: UpdateRowParams) -> ActionResult:
 
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("No active connection", code=DB_NO_ACTIVE_CONNECTION)
+            return no_active_connection_error("No active connection")
 
         result = await _api_post(ctx, f"/v1/connections/{conn_id}/row", {
             "user_id": require_user_id(ctx),
@@ -291,7 +294,7 @@ async def fn_delete_row(ctx, params: DeleteRowParams) -> ActionResult:
 
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("No active connection", code=DB_NO_ACTIVE_CONNECTION)
+            return no_active_connection_error("No active connection")
 
         result = await _api_post(ctx, f"/v1/connections/{conn_id}/row", {
             "user_id": require_user_id(ctx),
@@ -409,7 +412,7 @@ async def fn_delete_rows(ctx, params: DeleteRowsParams) -> ActionResult:
 
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("No active connection", code=DB_NO_ACTIVE_CONNECTION)
+            return no_active_connection_error("No active connection")
 
         if not params.confirm:
             shown = ", ".join(values[:20]) + ("…" if len(values) > 20 else "")

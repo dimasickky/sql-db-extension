@@ -98,18 +98,25 @@ async def sql_sidebar(ctx, active_conn_id: str = "", view: str = "main", **kwarg
     if view == "new_connection":
         children.append(ui.Card(
             title="New Connection",
+            subtitle="Passwords are encrypted before reaching the DB backend",
             content=ui.Stack([
                 ui.Form(
                     action="add_connection",
-                    submit_label="Connect",
+                    submit_label="Test & Connect",
                     defaults={"port": "3306"},
                     children=[
-                        ui.Input(placeholder="Connection name (optional)", param_name="name"),
-                        ui.Input(placeholder="Host (e.g. db.example.com)", param_name="host"),
-                        ui.Input(placeholder="Port", param_name="port"),
-                        ui.Input(placeholder="Username", param_name="db_user"),
+                        ui.Text("Label (optional)", variant="caption"),
+                        ui.Input(placeholder="e.g. production, analytics", param_name="name"),
+                        ui.Text("Host *", variant="caption"),
+                        ui.Input(placeholder="db.example.com", param_name="host"),
+                        ui.Text("Port", variant="caption"),
+                        ui.Input(placeholder="3306", param_name="port"),
+                        ui.Text("Username *", variant="caption"),
+                        ui.Input(placeholder="Database user", param_name="db_user"),
+                        ui.Text("Password *", variant="caption"),
                         ui.Password(placeholder="Password", param_name="password"),
-                        ui.Input(placeholder="Database name", param_name="database"),
+                        ui.Text("Database name", variant="caption"),
+                        ui.Input(placeholder="Default schema / database", param_name="database"),
                     ],
                 ),
                 ui.Button("Cancel", variant="ghost", size="sm",
@@ -138,24 +145,29 @@ async def sql_sidebar(ctx, active_conn_id: str = "", view: str = "main", **kwarg
     for doc in connections:
         d = doc.data
         is_active = d.get("is_active", False)
+        ver = (d.get("server_version") or "").split("-")[0][:14]
         conn_items.append(ui.ListItem(
             id=doc.id,
             title=d.get("name", "Unnamed"),
             subtitle=f"{d.get('host', '')} · {d.get('database', '')}",
+            meta=ver,
+            icon="Database",
             badge=ui.Badge("active", color="green") if is_active else None,
             selected=is_active,
             on_click=ui.Call("select_connection", connection_id=doc.id),
             actions=[
-                {"icon": "Code", "on_click": ui.Call("__panel__editor", note_id=doc.id)},
-                {"icon": "Trash2",
+                {"icon": "Code", "label": "SQL Editor", "on_click": ui.Call("__panel__editor", note_id=doc.id)},
+                {"icon": "Trash2", "label": "Delete",
                  "on_click": ui.Call("delete_connection", connection_id=doc.id),
                  "confirm": f"Delete '{d.get('name', '')}'?"},
             ],
         ))
 
     if conn_items:
-        children.append(ui.Divider(f"Connections ({len(conn_items)})"))
-        children.append(ui.List(items=conn_items))
+        children.append(ui.Card(
+            title=f"Connections ({len(conn_items)})",
+            content=ui.List(items=conn_items, searchable=len(conn_items) > 5),
+        ))
 
     # ── Schema tree (active connection only, cache-only) ───────────────
     if active_doc:
@@ -185,7 +197,7 @@ async def _render_schema_block(ctx, conn: dict, conn_id: str, database: str) -> 
 
     On warm cache the path is two `ctx.cache.get` reads — sub-millisecond.
     """
-    out: list = [ui.Divider(f"Schema: {database}")]
+    out: list = []
 
     cat = await _safe_cache_get_catalog(ctx, cache_key_catalog(conn_id))
     page_key = cache_key_tables_page(conn_id, database, "", 0, SIDEBAR_PAGE_LIMIT)
@@ -197,21 +209,43 @@ async def _render_schema_block(ctx, conn: dict, conn_id: str, database: str) -> 
 
     if cat is None or page is None:
         # Inline populate failed (target DB unreachable, auth error, …).
-        # Surface a real error rather than a stuck spinner.
-        out.append(ui.Empty(
-            message="Schema unavailable — target DB unreachable or rejected the connection.",
-            icon="AlertTriangle",
+        # Surface a real error with a retry action rather than a stuck spinner.
+        out.append(ui.Card(
+            title=f"Schema · {database}",
+            content=ui.Stack([
+                ui.Alert(
+                    title="Schema unavailable",
+                    message="Target DB is unreachable or rejected the credentials. Verify host/firewall and retry.",
+                    type="error",
+                ),
+                ui.Button(
+                    "Retry",
+                    icon="RefreshCw",
+                    variant="secondary",
+                    size="sm",
+                    on_click=ui.Call("__panel__sidebar", view="main", active_conn_id=conn_id),
+                ),
+            ], gap=2),
         ))
         return out
 
     if not page.items:
-        out.append(ui.Empty(message="No tables", icon="Table"))
+        out.append(ui.Card(
+            title=f"Schema · {database}",
+            content=ui.Empty(message="No tables in this database yet.", icon="Table"),
+        ))
         return out
 
     items = [_table_list_item(conn_id, t) for t in page.items]
-    title = f"Schema: {database} ({page.total_count} tables)"
-    out[0] = ui.Divider(title)
-    out.append(ui.List(items=items, page_size=50, searchable=True))
+    subtitle = (
+        f"Showing {len(items)} of {page.total_count} tables"
+        if page.total_count > len(items) else f"{page.total_count} tables"
+    )
+    out.append(ui.Card(
+        title=f"Schema · {database}",
+        subtitle=subtitle,
+        content=ui.List(items=items, page_size=50, searchable=True),
+    ))
     return out
 
 

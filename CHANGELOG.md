@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.26.0 — 2026-12-07 — SDK 6.18.1 Alignment, Structured `needs_human` Auth & Panel Redesign
+
+### Added
+- **Structured `needs_human` Connection Errors (`app.py`, `handlers_*.py`)**:
+  - Added `no_active_connection_error` and `connection_failed_error` helpers returning `ActionResult.error(..., needs_human={"what": ..., "kind": "means"})` across `handlers_connections.py`, `handlers_query.py`, `handlers_execute.py`, `handlers_rows.py`, `handlers_history.py`, and `handlers_nlq.py`.
+- **Panel Redesign (`panels.py`, `panels_editor.py`, `panels_editor_results.py`, `_editor_result_renderers.py`, `panels_editor_tabs.py`, `panels_editor_row_form.py`)**:
+  - **Sidebar**: Wrapped connections and schema tree in structured `ui.Card` containers with searchable lists, server version metadata, explicit field captions in the New Connection form, and retryable error cards when schema introspection fails.
+  - **SQL Editor & Results**: Upgraded sticky header bar with database badge and host context, wrapped query form in a structured Card with collapsible `Syntax Preview` section, replaced plain result alerts with a 3-metric `ui.Stats` strip (Rows, Columns, Execution ms), and refined pagination bar with page badge and right-aligned page-size selector.
+  - **History, Saved & Row Form**: Added History stats summary (Recent Queries, Avg Latency), Card-wrapped Saved Queries with hover Edit/Delete actions, and structured Card + Danger Zone alert for row insert/edit forms.
+- **Tests (`tests/test_sql_parser_and_renderers.py`)**: Added unit tests verifying `needs_human` error payloads and redesigned panel smoke renders.
+
+### Changed
+- Bumped `requirements.txt` to `imperal-sdk>=6.18.1` and rebuilt `imperal.json`.
+
 ## v2.25.1 — 2026-12-07 — SDK v6.18.1 Compliance, UI Link Fix & Unit Tests
 
 ### Fixed

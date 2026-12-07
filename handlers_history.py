@@ -4,7 +4,10 @@ import logging
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
-from app import chat, ActionResult, _api_get, _api_post, _api_delete, _api_patch, require_user_id, build_conn_info
+from app import (
+    chat, ActionResult, _api_get, _api_post, _api_delete, _api_patch,
+    require_user_id, build_conn_info, no_active_connection_error,
+)
 from models_return import *  # noqa: F401,F403 — data_model DTOs
 from handlers_query import _resolve
 from imperal_sdk.chat.error_codes import INTERNAL
@@ -94,7 +97,7 @@ async def fn_list_history(ctx, params: ListHistoryParams) -> ActionResult:
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("No active connection.", code=DB_NO_ACTIVE_CONNECTION)
+            return no_active_connection_error("No active connection.")
 
         result = await _api_get(ctx,
             f"/v1/connections/{conn_id}/history",
@@ -135,7 +138,7 @@ async def fn_save_query(ctx, params: SaveQueryParams) -> ActionResult:
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("No active connection.", code=DB_NO_ACTIVE_CONNECTION)
+            return no_active_connection_error("No active connection.")
 
         result = await _api_post(ctx, f"/v1/connections/{conn_id}/saved", {
             "user_id": require_user_id(ctx),
@@ -164,7 +167,7 @@ async def fn_list_saved(ctx, params: ListSavedParams) -> ActionResult:
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("No active connection.", code=DB_NO_ACTIVE_CONNECTION)
+            return no_active_connection_error("No active connection.")
 
         result = await _api_get(ctx,
             f"/v1/connections/{conn_id}/saved",
@@ -200,7 +203,7 @@ async def fn_run_saved(ctx, params: RunSavedParams) -> ActionResult:
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("No active connection.", code=DB_NO_ACTIVE_CONNECTION)
+            return no_active_connection_error("No active connection.")
 
         saved_list = await _api_get(ctx,
             f"/v1/connections/{conn_id}/saved",
@@ -248,7 +251,7 @@ async def fn_delete_saved(ctx, params: DeleteSavedParams) -> ActionResult:
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("No active connection.", code=DB_NO_ACTIVE_CONNECTION)
+            return no_active_connection_error("No active connection.")
 
         await _api_delete(ctx,
             f"/v1/connections/{conn_id}/saved/{params.query_id}",

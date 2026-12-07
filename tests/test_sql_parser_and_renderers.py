@@ -100,3 +100,95 @@ def test_render_select_result_builds_valid_csv_link_and_table():
     assert "Alice" in csv_body
     tables = [n for n in nodes if str(n.get("type", "")).lower() in ("datatable", "data_table", "table")]
     assert len(tables) >= 1
+
+
+def test_needs_human_error_helpers():
+    import app as sql_app
+
+    r1 = sql_app.no_active_connection_error()
+    assert r1.status == "error"
+    assert r1.error_code == "DB_NO_ACTIVE_CONNECTION"
+    d1 = r1.to_dict()
+    assert d1.get("needs_human", {}).get("kind") == "means"
+    assert "connection" in d1["needs_human"]["what"].lower()
+
+    r2 = sql_app.connection_failed_error("Access denied for user")
+    assert r2.status == "error"
+    assert r2.error_code == "DB_CONNECTION_FAILED"
+    d2 = r2.to_dict()
+    assert d2.get("needs_human", {}).get("kind") == "means"
+    assert "Access denied" in (r2.error or "")
+
+
+def test_redesigned_panels_render_smoke():
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    import app as sql_app
+    import panels
+    import panels_editor
+
+    conn_doc = SimpleNamespace(
+        id="conn-1",
+        data={
+            "name": "Prod DB",
+            "host": "db.example.com",
+            "port": 3306,
+            "db_user": "admin",
+            "password_encrypted": "enc",
+            "database": "app_prod",
+            "server_version": "8.0.36",
+            "is_active": True,
+        },
+    )
+
+    async def _run():
+        # Empty sidebar
+        ctx_empty = SimpleNamespace(
+            user=SimpleNamespace(imperal_id="u1"),
+            store=SimpleNamespace(query=AsyncMock(return_value=SimpleNamespace(data=[]))),
+        )
+        n_empty = await panels.sql_sidebar(ctx_empty)
+        assert n_empty.to_dict() is not None
+
+        # New connection form view
+        n_new = await panels.sql_sidebar(ctx_empty, view="new_connection")
+        assert n_new.to_dict() is not None
+
+        # Connected sidebar with warm cache
+        cat = sql_app.CatalogCache(conn_id="conn-1", databases=[sql_app.CatalogDb(name="app_prod", table_count=1)])
+        page = sql_app.TablesPageCache(
+            conn_id="conn-1",
+            database="app_prod",
+            items=[sql_app.TablesPageItem(name="users", engine="InnoDB", rows_estimate=42)],
+            total_count=1,
+        )
+
+        async def _cache_get(key, cls):
+            return cat if cls is sql_app.CatalogCache else page
+
+        ctx_conn = SimpleNamespace(
+            user=SimpleNamespace(imperal_id="u1"),
+            store=SimpleNamespace(
+                query=AsyncMock(return_value=SimpleNamespace(data=[conn_doc])),
+                get=AsyncMock(return_value=conn_doc),
+            ),
+            cache=SimpleNamespace(get=AsyncMock(side_effect=_cache_get)),
+            http=SimpleNamespace(
+                get=AsyncMock(return_value=SimpleNamespace(ok=True, status_code=200, body={"history": [], "saved_queries": []})),
+            ),
+            secrets=SimpleNamespace(get=AsyncMock(return_value="k")),
+        )
+        n_conn = await panels.sql_sidebar(ctx_conn)
+        assert n_conn.to_dict() is not None
+
+        # Editor tabs
+        n_ed = await panels_editor.sql_editor(ctx_conn, note_id="conn-1", tab="editor", sql="SELECT * FROM users")
+        assert n_ed.to_dict() is not None
+        n_hist = await panels_editor.sql_editor(ctx_conn, note_id="conn-1", tab="history")
+        assert n_hist.to_dict() is not None
+        n_saved = await panels_editor.sql_editor(ctx_conn, note_id="conn-1", tab="saved")
+        assert n_saved.to_dict() is not None
+
+    asyncio.run(_run())
+

@@ -8,6 +8,7 @@ from app import (
     chat, ActionResult, _api_post, require_user_id, _tenant_id,
     encrypt_password, build_conn_info,
     CONN_COLLECTION, get_active_connection, get_connection_by_id,
+    connection_failed_error, connection_not_found_error,
 )
 from models_return import *  # noqa: F401,F403 — data_model DTOs
 
@@ -121,7 +122,7 @@ async def fn_add_connection(ctx, params: AddConnectionParams) -> ActionResult:
             "user_id": uid, "connection": conn_info,
         })
         if result.get("status") != "ok":
-            return ActionResult.error(f"Connection failed: {result.get('error', 'unknown')}", code=DB_CONNECTION_FAILED)
+            return connection_failed_error(result.get("error") or result.get("detail") or "unknown")
 
         page = await ctx.store.query(CONN_COLLECTION, where={"user_id": uid}, limit=100)
         for doc in page.data:
@@ -229,9 +230,8 @@ async def fn_resolve_connection_by_database(
                 for d in page.data
                 if d.data.get("database") or d.data.get("name")
             })
-            return ActionResult.error(
-                f"No connection found for '{target}'. Available: {available or '(none)'}",
-                code=DB_CONNECTION_NOT_FOUND,
+            return connection_not_found_error(
+                f"No connection found for '{target}'. Available: {available or '(none)'}"
             )
         entity = ConnectionEntity(
             id=exact.id,
@@ -262,7 +262,7 @@ async def fn_test_connection(ctx, params: ConnectionIdParams) -> ActionResult:
     try:
         conn = await get_connection_by_id(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("Connection not found", code=DB_CONNECTION_NOT_FOUND)
+            return connection_not_found_error("Connection not found")
         result = await _api_post(ctx, "/v1/connections/test", {
             "user_id": require_user_id(ctx), "connection": build_conn_info(conn),
         })
@@ -271,7 +271,7 @@ async def fn_test_connection(ctx, params: ConnectionIdParams) -> ActionResult:
                 data={"version": result.get("version"), "databases": result.get("databases", [])},
                 summary=f"Connection OK — {result.get('version', '')}",
             )
-        return ActionResult.error(result.get("error", "Connection failed"), code=DB_CONNECTION_FAILED)
+        return connection_failed_error(result.get("error") or result.get("detail") or "Connection failed")
     except Exception as e:
         log.error("test_connection: %s", e)
         return ActionResult.error("An unexpected error occurred. Please try again.", retryable=True, code=INTERNAL)
@@ -292,7 +292,7 @@ async def fn_select_connection(ctx, params: SelectConnectionParams) -> ActionRes
     try:
         target = await get_connection_by_id(ctx, params.connection_id)
         if not target or target.get("user_id", "") != uid:
-            return ActionResult.error("Connection not found", code=DB_CONNECTION_NOT_FOUND)
+            return connection_not_found_error("Connection not found")
         page = await ctx.store.query(CONN_COLLECTION, where={"user_id": uid}, limit=100)
         for doc in page.data:
             is_target = doc.id == params.connection_id
@@ -324,9 +324,9 @@ async def fn_delete_connection(ctx, params: ConnectionIdParams) -> ActionResult:
     try:
         conn = await get_connection_by_id(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("Connection not found", code=DB_CONNECTION_NOT_FOUND)
+            return connection_not_found_error("Connection not found")
         if conn.get("user_id", "") != uid:
-            return ActionResult.error("Connection not found", code=DB_CONNECTION_NOT_FOUND)
+            return connection_not_found_error("Connection not found")
         await ctx.store.delete(CONN_COLLECTION, params.connection_id)
         return ActionResult.success(
             data={"connection_id": params.connection_id},

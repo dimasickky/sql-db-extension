@@ -121,12 +121,7 @@ async def append_row_form(
 
     # ── Build the form ────────────────────────────────────────────────
     title = f"Edit row in {table}" if mode == "edit" else f"Insert new row into {table}"
-    children.append(ui.Text(title, variant="subheading"))
-
-    if mode == "edit":
-        children.append(ui.Text(
-            f"Primary key: {effective_pk} = {pk_value}", variant="caption",
-        ))
+    subtitle = f"Primary key: {effective_pk} = {pk_value}" if mode == "edit" else f"Database: {database}"
 
     form_children: list = []
     for col in columns:
@@ -157,23 +152,45 @@ async def append_row_form(
                 "" if raw_val is None else str(raw_val)
             )
 
-    children.append(ui.Form(
+    card_children: list = []
+    if mode == "edit":
+        card_children.append(ui.Stack([
+            ui.Badge(label=f"{effective_pk} = {pk_value}", color="blue"),
+            ui.Badge(label=table, color="gray"),
+        ], direction="horizontal", gap=2, align="center", wrap=True))
+    card_children.append(ui.Form(
         action="__panel__editor",
-        submit_label="Save" if mode == "edit" else "Insert",
+        submit_label="Save changes" if mode == "edit" else "Insert row",
         defaults=form_defaults,
         children=form_children,
     ))
 
+    children.append(ui.Card(
+        title=title,
+        subtitle=subtitle,
+        content=ui.Stack(card_children, gap=3),
+    ))
+
     # Delete button (edit mode only)
     if mode == "edit":
-        children.append(ui.Divider("Danger zone"))
-        children.append(ui.Button(
-            "Delete this row", icon="Trash2", variant="danger", size="sm",
-            on_click=ui.Call(
-                "delete_row",
-                table=table, pk_col=effective_pk, pk_value=pk_value,
-                connection_id=conn_id,
-            ),
+        children.append(ui.Card(
+            title="Danger zone",
+            subtitle="Permanent row deletion — cannot be undone",
+            content=ui.Stack([
+                ui.Alert(
+                    title=f"Delete row ({effective_pk} = {pk_value})?",
+                    message=f"This permanently deletes the matching record from `{table}`.",
+                    type="warning",
+                ),
+                ui.Button(
+                    "Delete this row", icon="Trash2", variant="danger", size="sm",
+                    on_click=ui.Call(
+                        "delete_row",
+                        table=table, pk_col=effective_pk, pk_value=pk_value,
+                        connection_id=conn_id,
+                    ),
+                ),
+            ], gap=2),
         ))
 
     append_back_button(children, conn_id, table)

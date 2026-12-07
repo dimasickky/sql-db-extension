@@ -1,2 +1,2 @@
-imperal-sdk>=6.13.0
+imperal-sdk>=6.18.1
 cryptography>=42.0.0

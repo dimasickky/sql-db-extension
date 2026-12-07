@@ -194,14 +194,15 @@ async def run_and_show(
         if paging_on and total_rows >= 0:
             start = page * page_size + 1 if page_rows > 0 else 0
             end = page * page_size + page_rows
-            alert_title = f"Showing rows {start}-{end} of {total_rows}"
+            rows_label = f"{start}-{end} / {total_rows}"
         else:
-            alert_title = f"{page_rows} row(s)"
-        children.append(ui.Alert(
-            title=alert_title,
-            message=f"Executed in {exec_ms}ms",
-            type="success" if page_rows > 0 else "info",
-        ))
+            rows_label = str(page_rows)
+
+        children.append(ui.Stats([
+            ui.Stat(label="Rows", value=rows_label, icon="Rows3", color="blue"),
+            ui.Stat(label="Columns", value=len(columns), icon="Columns", color="purple"),
+            ui.Stat(label="Execution", value=f"{exec_ms} ms", icon="Clock", color="green"),
+        ], columns=3))
 
         pk_col = await fetch_pk_column(ctx, uid, conn_id, conn_data, table) if table else ""
         render_select_result(children, conn_id, table, pk_col, columns, raw_rows)

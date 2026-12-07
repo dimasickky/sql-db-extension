@@ -279,11 +279,53 @@ def build_conn_info(conn: dict) -> dict:
     }
 
 
+# ─── Structured needs_human connection errors (SDK 6.18.1) ────────────────── #
+
+def no_active_connection_error(message: str = "No active database connection. Add or select one in the SQL DB sidebar.") -> ActionResult:
+    """Return structured DB_NO_ACTIVE_CONNECTION error with SDK needs_human metadata."""
+    from error_codes import DB_NO_ACTIVE_CONNECTION
+    return ActionResult.error(
+        message,
+        code=DB_NO_ACTIVE_CONNECTION,
+        needs_human={
+            "what": "Add or select a MySQL/MariaDB connection in the SQL DB sidebar",
+            "kind": "means",
+        },
+    )
+
+
+def connection_failed_error(detail: str) -> ActionResult:
+    """Return structured DB_CONNECTION_FAILED error with SDK needs_human metadata."""
+    from error_codes import DB_CONNECTION_FAILED
+    msg = f"Connection failed: {detail}" if detail and not detail.lower().startswith("connection failed") else (detail or "Connection failed")
+    return ActionResult.error(
+        msg,
+        code=DB_CONNECTION_FAILED,
+        needs_human={
+            "what": "Verify the database host, port, username, password, or firewall rules and reconnect in the SQL DB sidebar",
+            "kind": "means",
+        },
+    )
+
+
+def connection_not_found_error(message: str = "Connection not found.") -> ActionResult:
+    """Return structured DB_CONNECTION_NOT_FOUND error with SDK needs_human metadata."""
+    from error_codes import DB_CONNECTION_NOT_FOUND
+    return ActionResult.error(
+        message,
+        code=DB_CONNECTION_NOT_FOUND,
+        needs_human={
+            "what": "Select an existing database connection or create a new one in the SQL DB sidebar",
+            "kind": "means",
+        },
+    )
+
+
 # ─── Extension ───────────────────────────────────────────────────────────── #
 
 ext = Extension(
     "sql-db",
-    version="2.25.1",
+    version="2.26.0",
     capabilities=["sql-db:read", "sql-db:write"],
     display_name="SQL Database",
     description=(

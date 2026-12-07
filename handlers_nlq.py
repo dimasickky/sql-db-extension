@@ -4,7 +4,10 @@ import logging
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
-from app import chat, ActionResult, _api_post, require_user_id, get_active_connection, build_conn_info
+from app import (
+    chat, ActionResult, _api_post, require_user_id, get_active_connection,
+    build_conn_info, no_active_connection_error,
+)
 from models_return import *  # noqa: F401,F403 — data_model DTOs
 
 log = logging.getLogger("sql-db")
@@ -49,7 +52,7 @@ async def fn_nl_to_sql(ctx, params: NlToSqlParams) -> ActionResult:
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("No active connection.", code=DB_NO_ACTIVE_CONNECTION)
+            return no_active_connection_error("No active connection.")
 
         database = conn.get("database", "")
         if not database:

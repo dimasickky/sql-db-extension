@@ -126,45 +126,47 @@ def render_paginator(
     has_next = page + 1 < total_pages
 
     children.append(ui.Stack([
-        ui.Button(
-            "Previous", icon="ChevronLeft",
-            variant="ghost" if has_prev else "primary",
-            size="sm",
-            disabled=not has_prev,
-            on_click=ui.Call(
-                "__panel__editor",
-                note_id=conn_id, tab="results", action=action,
-                sql=base_sql,
-                page=str(max(page - 1, 0)), page_size=str(page_size),
+        ui.Stack([
+            ui.Button(
+                "Previous", icon="ChevronLeft",
+                variant="secondary" if has_prev else "ghost",
+                size="sm",
+                disabled=not has_prev,
+                on_click=ui.Call(
+                    "__panel__editor",
+                    note_id=conn_id, tab="results", action=action,
+                    sql=base_sql,
+                    page=str(max(page - 1, 0)), page_size=str(page_size),
+                ),
             ),
-        ),
-        ui.Text(
-            f"Page {page + 1} of {total_pages}  ·  {total_rows} row(s) total",
-            variant="caption",
-        ),
-        ui.Button(
-            "Next", icon="ChevronRight",
-            variant="ghost" if has_next else "primary",
-            size="sm",
-            disabled=not has_next,
-            on_click=ui.Call(
-                "__panel__editor",
-                note_id=conn_id, tab="results", action=action,
-                sql=base_sql,
-                page=str(page + 1), page_size=str(page_size),
+            ui.Badge(label=f"Page {page + 1} / {total_pages}", color="blue"),
+            ui.Button(
+                "Next", icon="ChevronRight",
+                variant="secondary" if has_next else "ghost",
+                size="sm",
+                disabled=not has_next,
+                on_click=ui.Call(
+                    "__panel__editor",
+                    note_id=conn_id, tab="results", action=action,
+                    sql=base_sql,
+                    page=str(page + 1), page_size=str(page_size),
+                ),
             ),
-        ),
-        ui.Select(
-            param_name="page_size",
-            value=str(page_size),
-            options=_PAGE_SIZE_OPTIONS,
-            on_change=ui.Call(
-                "__panel__editor",
-                note_id=conn_id, tab="results", action=action,
-                sql=base_sql, page="0",
+        ], direction="horizontal", gap=2, align="center"),
+        ui.Stack([
+            ui.Text(f"{total_rows} row(s) total", variant="caption"),
+            ui.Select(
+                param_name="page_size",
+                value=str(page_size),
+                options=_PAGE_SIZE_OPTIONS,
+                on_change=ui.Call(
+                    "__panel__editor",
+                    note_id=conn_id, tab="results", action=action,
+                    sql=base_sql, page="0",
+                ),
             ),
-        ),
-    ], direction="horizontal", gap=2))
+        ], direction="horizontal", gap=2, align="center"),
+    ], direction="horizontal", justify="between", align="center", wrap=True, gap=2))
 
 
 def render_select_result(
@@ -196,7 +198,10 @@ def render_select_result(
         )
 
     if buttons:
-        children.append(ui.Stack(buttons, direction="horizontal", gap=2))
+        toolbar: list = [ui.Stack(buttons, direction="horizontal", gap=2, align="center", wrap=True)]
+        if table and pk_col:
+            toolbar.append(ui.Text("Click any row to edit", variant="caption"))
+        children.append(ui.Stack(toolbar, direction="horizontal", justify="between", align="center", wrap=True, gap=2))
 
     if columns and raw_rows:
         cols = [ui.DataColumn(key=c, label=c) for c in columns]

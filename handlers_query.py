@@ -8,7 +8,7 @@ from app import (
     chat, ActionResult, _api_post, require_user_id,
     resolve_connection, get_connection_by_id, build_conn_info,
     DbSchemaSnapshot, SCHEMA_CACHE_KEY, SCHEMA_CACHE_TTL,
-    _translate_db_error,
+    _translate_db_error, no_active_connection_error,
 )
 from models_return import *  # noqa: F401,F403 — data_model DTOs
 from imperal_sdk.chat.error_codes import VALIDATION_MISSING_FIELD, VALIDATION_TYPE_ERROR, INTERNAL
@@ -123,7 +123,7 @@ async def fn_run_query(ctx, params: RunQueryParams) -> ActionResult:
             conn_id_in = ""
         conn, conn_id = await _resolve(ctx, conn_id_in)
         if not conn:
-            return ActionResult.error("No active connection. Use add_connection first.", code=DB_NO_ACTIVE_CONNECTION)
+            return no_active_connection_error("No active connection. Use add_connection first.")
 
         result = await _api_post(ctx, f"/v1/connections/{conn_id}/query", {
             "user_id": require_user_id(ctx),
@@ -164,7 +164,7 @@ async def fn_get_schema(ctx, params: GetSchemaParams) -> ActionResult:
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("No active connection. Use add_connection first.", code=DB_NO_ACTIVE_CONNECTION)
+            return no_active_connection_error("No active connection. Use add_connection first.")
 
         database = params.database or conn.get("database", "")
         if not database:
@@ -226,7 +226,7 @@ async def fn_explain_query(ctx, params: ExplainParams) -> ActionResult:
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("No active connection.", code=DB_NO_ACTIVE_CONNECTION)
+            return no_active_connection_error("No active connection.")
 
         result = await _api_post(ctx, f"/v1/connections/{conn_id}/explain", {
             "user_id": require_user_id(ctx),
@@ -253,7 +253,7 @@ async def fn_dry_run(ctx, params: DryRunParams) -> ActionResult:
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("No active connection.", code=DB_NO_ACTIVE_CONNECTION)
+            return no_active_connection_error("No active connection.")
 
         result = await _api_post(ctx, f"/v1/connections/{conn_id}/dry_run", {
             "user_id": require_user_id(ctx),
@@ -310,7 +310,7 @@ async def fn_count_table(ctx, params: CountTableParams) -> ActionResult:
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("No active connection. Use add_connection first.", code=DB_NO_ACTIVE_CONNECTION)
+            return no_active_connection_error("No active connection. Use add_connection first.")
 
         database = params.database or conn.get("database", "")
         if not database:
@@ -401,7 +401,7 @@ async def fn_list_tables(ctx, params: ListTablesParams) -> ActionResult:
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("No active connection. Use add_connection first.", code=DB_NO_ACTIVE_CONNECTION)
+            return no_active_connection_error("No active connection. Use add_connection first.")
 
         database = params.database or conn.get("database", "")
         if not database:
@@ -469,7 +469,7 @@ async def fn_get_table_detail(ctx, params: GetTableDetailParams) -> ActionResult
     try:
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("No active connection. Use add_connection first.", code=DB_NO_ACTIVE_CONNECTION)
+            return no_active_connection_error("No active connection. Use add_connection first.")
 
         database = params.database or conn.get("database", "")
         if not database:

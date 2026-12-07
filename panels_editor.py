@@ -92,12 +92,23 @@ async def sql_editor(ctx, note_id: str = "", tab: str = "editor",
     database = conn_data.get("database", "")
 
     # ── Action bar (sticky) ───────────────────────────────────────────
+    host = conn_data.get("host", "")
+    header_meta = [
+        ui.Text(conn_name or "SQL Editor", variant="subheading"),
+    ]
+    if database:
+        header_meta.append(ui.Badge(label=database, color="blue"))
+    if host:
+        header_meta.append(ui.Text(host, variant="caption"))
+
     action_bar = ui.Stack([
-        ui.BackButton(to="Connections",
-                      on_click=ui.Call("__panel__sidebar",
-                                       view="main", active_conn_id="")),
-        ui.Text(f"{conn_name} → {database}", variant="caption"),
-    ], direction="horizontal", wrap=True, sticky=True)
+        ui.Stack([
+            ui.BackButton(to="Connections",
+                          on_click=ui.Call("__panel__sidebar",
+                                           view="main", active_conn_id="")),
+            *header_meta,
+        ], direction="horizontal", gap=2, align="center", wrap=True),
+    ], direction="horizontal", justify="between", align="center", wrap=True, sticky=True)
 
     # ── Nav tabs ──────────────────────────────────────────────────────
     row_form_active = tab in ("row_form", "row_form_submit")
@@ -124,9 +135,9 @@ async def sql_editor(ctx, note_id: str = "", tab: str = "editor",
                             table=table, mode=mode,
                             pk_col=pk_col, pk_value=pk_value),
         ))
-    nav_tabs = ui.Stack(nav_items, direction="horizontal")
+    nav_tabs = ui.Stack(nav_items, direction="horizontal", gap=1, wrap=True)
 
-    children = [action_bar, nav_tabs]
+    children = [action_bar, nav_tabs, ui.Divider()]
 
     if tab == "results":
         # Results tab: show DataTable + "Edit this SQL" navigation button.
@@ -235,17 +246,16 @@ async def sql_editor(ctx, note_id: str = "", tab: str = "editor",
 # ─── SQL Form ─────────────────────────────────────────────────────────── #
 
 def _append_form(children: list, sql: str, conn_id: str, action: str) -> None:
-    """SQL input form with action selector, Format button, and Code preview."""
+    """SQL input form wrapped in a clean Card with Format button and collapsible Code preview."""
     formatted_sql = format_sql(sql) if sql else ""
 
-    # If SQL is present and different, or user clicked Format
-    format_actions = []
+    toolbar_items: list = [ui.Text("Query Workspace", variant="subheading")]
     if sql:
-        format_actions.append(
+        toolbar_items.append(
             ui.Button(
                 "Format SQL",
                 icon="Sparkles",
-                variant="ghost",
+                variant="secondary",
                 size="sm",
                 on_click=ui.Call(
                     "__panel__editor",
@@ -258,50 +268,53 @@ def _append_form(children: list, sql: str, conn_id: str, action: str) -> None:
             )
         )
 
-    header_stack = [ui.Text("SQL Query", variant="h4")]
-    if format_actions:
-        header_stack.extend(format_actions)
-
-    children.append(ui.Stack(header_stack, direction="horizontal", justify="between", align="center"))
+    card_body: list = [
+        ui.Stack(toolbar_items, direction="horizontal", justify="between", align="center", wrap=True),
+        ui.Form(
+            action="__panel__editor",
+            submit_label="Execute",
+            defaults={
+                "note_id": conn_id,
+                "tab": "results",
+                "sql": sql,
+                "action": action,
+            },
+            children=[
+                ui.Text("Execution mode", variant="caption"),
+                ui.Select(
+                    param_name="action",
+                    value=action,
+                    options=[
+                        {"value": "run", "label": "Run (query or DML/DDL)"},
+                        {"value": "explain", "label": "Explain plan"},
+                        {"value": "dry_run", "label": "Dry run (DML only — rollback after)"},
+                    ],
+                ),
+                ui.Text("SQL statement(s)", variant="caption"),
+                ui.TextArea(
+                    placeholder=(
+                        "SELECT * FROM table LIMIT 10;\n"
+                        "-- Multiple statements supported (separated by ;)\n"
+                        "ALTER TABLE ...;\n"
+                        "UPDATE ... WHERE ...;"
+                    ),
+                    value=sql,
+                    param_name="sql",
+                    rows=8,
+                ),
+            ],
+        ),
+    ]
 
     if sql:
-        # Code block with syntax highlighting for preview
-        children.append(ui.Card(
+        card_body.append(ui.Section(
             title="Syntax Preview",
-            content=ui.Code(content=sql, language="sql", line_numbers=True),
+            collapsible=True,
+            children=[ui.Code(content=sql, language="sql", line_numbers=True)],
         ))
 
-    children.append(ui.Form(
-        action="__panel__editor",
-        submit_label="Execute",
-        defaults={
-            "note_id": conn_id,
-            "tab": "results",
-            "sql": sql,
-            "action": action,
-        },
-        children=[
-            ui.Text("Action", variant="caption"),
-            ui.Select(
-                param_name="action",
-                value=action,
-                options=[
-                    {"value": "run", "label": "Run (query or DML/DDL)"},
-                    {"value": "explain", "label": "Explain plan"},
-                    {"value": "dry_run", "label": "Dry run (DML only — rollback after)"},
-                ],
-            ),
-            ui.Text("SQL", variant="caption"),
-            ui.TextArea(
-                placeholder=(
-                    "SELECT * FROM table LIMIT 10;\n"
-                    "-- Multiple statements supported (separated by ;)\n"
-                    "ALTER TABLE ...;\n"
-                    "UPDATE ... WHERE ...;"
-                ),
-                value=sql,
-                param_name="sql",
-                rows=8,
-            ),
-        ],
+    children.append(ui.Card(
+        title="SQL Query",
+        subtitle="Supports SELECT, EXPLAIN, Dry Run, and multi-statement scripts",
+        content=ui.Stack(card_body, gap=3),
     ))

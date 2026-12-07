@@ -6,7 +6,10 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 log = logging.getLogger("sql-db")
 
-from app import chat, ActionResult, _api_post, require_user_id, build_conn_info, _translate_db_error
+from app import (
+    chat, ActionResult, _api_post, require_user_id, build_conn_info,
+    _translate_db_error, no_active_connection_error,
+)
 from models_return import *  # noqa: F401,F403 — data_model DTOs
 from imperal_sdk.chat.error_codes import VALIDATION_MISSING_FIELD, INTERNAL
 from error_codes import (DB_NO_ACTIVE_CONNECTION, DB_TABLE_NOT_FOUND, DB_COLUMN_NOT_FOUND,
@@ -141,9 +144,8 @@ async def fn_execute_sql(ctx, params: ExecuteSqlParams) -> ActionResult:
 
         conn, conn_id = await _resolve(ctx, conn_id_in)
         if not conn:
-            return ActionResult.error(
-                f"No connection resolved (connection_id='{params.connection_id}').",
-                code=DB_NO_ACTIVE_CONNECTION,
+            return no_active_connection_error(
+                f"No connection resolved (connection_id='{params.connection_id}')."
             )
 
         result = await _api_post(ctx, f"/v1/connections/{conn_id}/execute", {
@@ -236,7 +238,7 @@ async def fn_run_editor_sql(ctx, params: RunEditorSqlParams) -> ActionResult:
 
         conn, conn_id = await _resolve(ctx, params.connection_id)
         if not conn:
-            return ActionResult.error("No active connection.", code=DB_NO_ACTIVE_CONNECTION)
+            return no_active_connection_error("No active connection.")
 
         if first_word == "EXPLAIN":
             inner_sql = sql[len("EXPLAIN"):].strip()
@@ -382,9 +384,8 @@ async def fn_execute_batch(ctx, params: ExecuteBatchParams) -> ActionResult:
 
         conn, conn_id = await _resolve(ctx, params.connection_id or "")
         if not conn:
-            return ActionResult.error(
-                f"No connection resolved (connection_id='{params.connection_id}').",
-                code=DB_NO_ACTIVE_CONNECTION,
+            return no_active_connection_error(
+                f"No connection resolved (connection_id='{params.connection_id}')."
             )
 
         result = await _api_post(ctx, f"/v1/connections/{conn_id}/execute_batch", {
