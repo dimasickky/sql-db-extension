@@ -1,8 +1,8 @@
 {
   "manifest_schema_version": 3,
-  "sdk_version": "6.18.1",
+  "sdk_version": "6.20.0",
   "app_id": "sql-db",
-  "version": "2.26.0",
+  "version": "2.27.0",
   "name": "SQL Database",
   "description": "Connect to MySQL/MariaDB databases, browse schema, run queries, execute DML/DDL, manage saved queries, and insert or update rows.",
   "icon": "icon.svg",
@@ -2763,17 +2763,6 @@
     }
   ],
   "panels": [
-    {
-      "panel_id": "secrets",
-      "slot": "right",
-      "title": "Secrets",
-      "tree": {},
-      "icon": "KeyRound",
-      "refresh": "manual",
-      "center_overlay": false,
-      "stale_while_revalidate": true,
-      "cache_ttl": 60
-    },
     {
       "panel_id": "sidebar",
       "slot": "left",

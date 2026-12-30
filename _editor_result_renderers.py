@@ -8,23 +8,22 @@ from __future__ import annotations
 import csv
 import io
 import re
-import urllib.parse
 
 from imperal_sdk import ui
 
 from app import _api_post, build_conn_info
 
+_MAX_CSV_PREVIEW_CHARS = 120_000
 
-def _generate_csv_data_url(columns: list[str], raw_rows: list[dict]) -> str:
-    """Generate RFC 4180 CSV data URI from columns and rows on the fly."""
+
+def _generate_csv_text(columns: list[str], raw_rows: list[dict]) -> str:
+    """Generate RFC 4180 CSV text from columns and rows on the fly."""
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(columns)
     for row in raw_rows:
         writer.writerow([row.get(c, "") for c in columns])
-    csv_text = buf.getvalue()
-    encoded = urllib.parse.quote(csv_text)
-    return f"data:text/csv;charset=utf-8,{encoded}"
+    return buf.getvalue()
 
 
 # Detect a simple SELECT over a single table. Captures the table identifier
@@ -188,13 +187,17 @@ def render_select_result(
             )
         )
 
+    csv_section = None
     if columns and raw_rows:
-        csv_data_uri = _generate_csv_data_url(columns, raw_rows)
-        buttons.append(
-            ui.Link(
-                label=f"Export CSV ({len(raw_rows)} rows)",
-                href=csv_data_uri,
-            )
+        csv_text = _generate_csv_text(columns, raw_rows)
+        truncated_csv = csv_text[:_MAX_CSV_PREVIEW_CHARS]
+        csv_label = f"Export CSV ({len(raw_rows)} rows)"
+        if len(csv_text) > _MAX_CSV_PREVIEW_CHARS:
+            csv_label += " — truncated preview"
+        csv_section = ui.Section(
+            title=csv_label,
+            collapsible=True,
+            children=[ui.Code(truncated_csv, language="csv")],
         )
 
     if buttons:
@@ -202,6 +205,9 @@ def render_select_result(
         if table and pk_col:
             toolbar.append(ui.Text("Click any row to edit", variant="caption"))
         children.append(ui.Stack(toolbar, direction="horizontal", justify="between", align="center", wrap=True, gap=2))
+
+    if csv_section is not None:
+        children.append(csv_section)
 
     if columns and raw_rows:
         cols = [ui.DataColumn(key=c, label=c) for c in columns]

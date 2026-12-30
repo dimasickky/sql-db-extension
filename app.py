@@ -325,7 +325,7 @@ def connection_not_found_error(message: str = "Connection not found.") -> Action
 
 ext = Extension(
     "sql-db",
-    version="2.26.0",
+    version="2.27.0",
     capabilities=["sql-db:read", "sql-db:write"],
     display_name="SQL Database",
     description=(

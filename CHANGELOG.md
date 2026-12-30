@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.27.0 — 2026-12-30 — Imperal SDK v6.20.0 Wire-Safety Alignment
+
+### Changed
+- **SDK v6.20.0 Wire-Safety (`_editor_result_renderers.py`, `tests/test_sql_parser_and_renderers.py`)** — removed forbidden `data:text/csv` `ui.Link` href rejected by SDK v6.20.0 `validate_safe_url` and replaced it with a collapsible `CSV Export` `ui.Code` block with copy support.
+- **Dependencies & Manifest (`app.py`, `requirements.txt`, `imperal.json`)** — bumped to `v2.27.0`, pinned `imperal-sdk>=6.20.0`, and rebuilt `imperal.json`.
+
 ## v2.26.0 — 2026-12-07 — SDK 6.18.1 Alignment, Structured `needs_human` Auth & Panel Redesign
 
 ### Added

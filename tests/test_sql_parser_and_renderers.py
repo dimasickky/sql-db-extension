@@ -78,7 +78,7 @@ def _collect_nodes(items: list) -> list[dict]:
     return out
 
 
-def test_render_select_result_builds_valid_csv_link_and_table():
+def test_render_select_result_builds_valid_csv_preview_and_table():
     children: list = []
     render_select_result(
         children,
@@ -90,12 +90,16 @@ def test_render_select_result_builds_valid_csv_link_and_table():
     )
     assert len(children) >= 2
     nodes = _collect_nodes(children)
-    links = [n for n in nodes if str(n.get("type", "")).lower() == "link"]
-    assert len(links) == 1
-    link_props = links[0].get("props") or links[0]
-    assert "Export CSV (2 rows)" in link_props["label"]
-    assert link_props["href"].startswith("data:text/csv;charset=utf-8,")
-    csv_body = unquote(link_props["href"].split(",", 1)[1])
+    # SDK v6.20.0 forbids data: URIs in ui.Link / ui.Open
+    for n in nodes:
+        props = n.get("props") or n
+        if str(n.get("type", "")).lower() == "link":
+            assert not str(props.get("href", "")).startswith("data:")
+    sections = [n for n in nodes if str(n.get("type", "")).lower() == "section"]
+    assert any("Export CSV (2 rows)" in str((s.get("props") or s).get("title", "")) for s in sections)
+    codes = [n for n in nodes if str(n.get("type", "")).lower() == "code"]
+    assert len(codes) >= 1
+    csv_body = str((codes[0].get("props") or codes[0]).get("content", ""))
     assert "id,name" in csv_body
     assert "Alice" in csv_body
     tables = [n for n in nodes if str(n.get("type", "")).lower() in ("datatable", "data_table", "table")]
